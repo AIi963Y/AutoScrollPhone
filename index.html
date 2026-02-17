@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0a1a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
+    <title>AutoScroll Pro</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        :root {
+            --bg: #0b0b1e;
+            --bg-card: #12122b;
+            --bg-input: #0e0e24;
+            --accent: #6c5ce7;
+            --accent2: #00cec9;
+            --accent3: #fd79a8;
+            --green: #00b894;
+            --red: #e17055;
+            --text: #f0f0f8;
+            --text2: #6c6c8a;
+            --text3: #44445a;
+            --radius: 14px;
+            --font: 'Inter', 'Tajawal', -apple-system, sans-serif;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        html, body {
+            font-family: var(--font);
+            background: #000;
+            color: var(--text);
+            height: 100%;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* ══════════════════════════════════════
+           PHONE FRAME
+           ══════════════════════════════════════ */
+        .phone {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            max-width: 430px;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 20px;
+            padding-top: calc(8px + var(--safe-top));
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text);
+            background: var(--bg);
+            z-index: 100;
+            flex-shrink: 0;
+        }
+        .status-bar .time { font-weight: 700; }
+        .status-bar .icons { display: flex; gap: 6px; align-items: center; font-size: 11px; }
+        .status-bar .dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; }
+        .status-bar .battery {
+            width: 22px; height: 11px;
+            border: 1.5px solid var(--text);
+            border-radius: 3px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding: 1.5px;
+        }
+        .status-bar .battery::after {
+            content: '';
+            position: absolute;
+            right: -4px;
+            width: 2px; height: 5px;
+            background: var(--text);
+            border-radius: 0 1px 1px 0;
+        }
+        .status-bar .battery-fill {
+            width: 70%;
+            height: 100%;
+            background: var(--green);
+            border-radius: 1px;
+        }
+
+        /* Dynamic Island / Notch */
+        .notch {
+            width: 120px;
+            height: 28px;
+            background: #000;
+            border-radius: 20px;
+            margin: 0 auto;
+            position: relative;
+            top: -2px;
+            z-index: 101;
+            flex-shrink: 0;
+        }
+
+        /* Scrollable Content */
+        .app-content {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            padding: 0 16px 20px;
+            scroll-behavior: smooth;
+        }
+        .app-content::-webkit-scrollbar { display: none; }
+
+        /* Bottom Nav */
+        .bottom-nav {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 10px 0;
+            padding-bottom: calc(10px + var(--safe-bottom));
+            background: rgba(11, 11, 30, 0.95);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255,255,255,0.05);
+            flex-shrink: 0;
+            z-index: 100;
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            opacity: 0.4;
+            transition: all 0.3s;
+            padding: 4px 16px;
+            border: none;
+            background: none;
+            color: var(--text);
+            font-family: var(--font);
+        }
+        .nav-item.active {
+            opacity: 1;
+        }
+        .nav-item .nav-icon {
+            font-size: 20px;
+            line-height: 1;
+        }
+        .nav-item .nav-label {
+            font-size: 10px;
+            font-weight: 600;
+        }
+        .nav-item.active .nav-icon { color: var(--accent); }
+        .nav-item.active .nav-label { color: var(--accent); }
+
+        /* Home Indicator */
+        .home-indicator {
+            width: 134px;
+            height: 5px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 3px;
+            margin: 6px auto 4px;
+            flex-shrink: 0;
+        }
+
+        /* ══════════════════════════════════════
+           SPLASH SCREEN
+           ══════════════════════════════════════ */
+        #splashScreen {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+        #splashScreen.hide {
+            opacity: 0;
+            transform: scale(1.05);
+            pointer-events: none;
+        }
+        .splash-logo {
+            font-family: 'Tajawal', sans-serif;
+            font-size: 80px;
+            font-weight: 900;
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe, #fd79a8, #fab1a0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: splashIn 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+            opacity: 0;
+            filter: drop-shadow(0 0 40px rgba(108, 92, 231, 0.3));
+        }
+        .splash-lines { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 12px; }
+        .splash-line {
+            height: 3px;
+            border-radius: 2px;
+            opacity: 0;
+            animation: lineSlide 0.5s ease-out forwards;
+        }
+        .splash-line:nth-child(1) { width: 100px; background: linear-gradient(90deg, #6c5ce7, #a29bfe); animation-delay: 0.4s; }
+        .splash-line:nth-child(2) { width: 65px; background: linear-gradient(90deg, #a29bfe, #fd79a8); animation-delay: 0.55s; }
+        .splash-line:nth-child(3) { width: 40px; background: linear-gradient(90deg, #fd79a8, #fab1a0); animation-delay: 0.7s; }
+        .splash-sub {
+            margin-top: 24px;
+            color: var(--text2);
+            font-size: 13px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            opacity: 0;
+            animation: fadeUp 0.5s ease-out 0.9s forwards;
+        }
+        .splash-glow {
+            position: absolute;
+            width: 250px; height: 250px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(108, 92, 231, 0.12), transparent 70%);
+            animation: glowPulse 2.5s ease-in-out infinite;
+        }
+
+        @keyframes splashIn { 0%{opacity:0;transform:scale(0.3) rotate(-5deg)} 100%{opacity:1;transform:scale(1) rotate(0)} }
+        @keyframes lineSlide { 0%{opacity:0;transform:scaleX(0)} 100%{opacity:1;transform:scaleX(1)} }
+        @keyframes fadeUp { 0%{opacity:0;transform:translateY(10px)} 100%{opacity:1;transform:translateY(0)} }
+        @keyframes glowPulse { 0%,100%{opacity:0.4;transform:scale(1)} 50%{opacity:0.8;transform:scale(1.3)} }
+
+        /* ══════════════════════════════════════
+           LANGUAGE PICKER
+           ══════════════════════════════════════ */
+        #langPicker {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9998;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+        #langPicker.show { display: flex; opacity: 1; }
+        #langPicker.hide { opacity: 0; pointer-events: none; }
+
+        .picker-icon { font-size: 48px; margin-bottom: 16px; }
+        .picker-title { font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+        .picker-sub { color: var(--text2); font-size: 13px; margin-bottom: 36px; }
+        .picker-opts { display: flex; flex-direction: column; gap: 12px; width: 280px; }
+        .picker-btn {
+            padding: 16px 20px;
+            background: var(--bg-card);
+            border: 2px solid transparent;
+            border-radius: var(--radius);
+            color: var(--text);
+            font-size: 17px;
+            font-weight: 600;
+            font-family: var(--font);
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .picker-btn:active {
+            border-color: var(--accent);
+            transform: scale(0.97);
+            background: rgba(108, 92, 231, 0.08);
+        }
+        .picker-btn .flag { font-size: 26px; }
+
+        /* ══════════════════════════════════════
+           PAGES
+           ══════════════════════════════════════ */
+        .page { display: none; }
+        .page.active { display: block; }
+
+        /* ── HOME PAGE ── */
+        .hero {
+            text-align: center;
+            padding: 20px 0 10px;
+        }
+        .hero-title {
+            font-size: 20px;
+            font-weight: 800;
+            margin-bottom: 4px;
+        }
+        .hero-sub {
+            font-size: 12px;
+            color: var(--text2);
+        }
+
+        /* Power Button */
+        .power-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 0 20px;
+        }
+        .power-ring {
+            width: 130px; height: 130px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.4s;
+        }
+        .power-ring.off {
+            background: conic-gradient(from 0deg, var(--accent), var(--accent2), var(--accent3), var(--accent));
+            padding: 4px;
+        }
+        .power-ring.on {
+            background: conic-gradient(from 0deg, var(--green), #00e6b0, #00d4a0, var(--green));
+            padding: 4px;
+            animation: powerSpin 3s linear infinite;
+        }
+        @keyframes powerSpin {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+        .power-inner {
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 4px;
+            transition: all 0.3s;
+        }
+        .power-icon {
+            font-size: 36px;
+            transition: all 0.3s;
+        }
+        .power-ring.off .power-icon { color: var(--accent); }
+        .power-ring.on .power-icon { color: var(--green); }
+        .power-label {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .power-ring.off .power-label { color: var(--text2); }
+        .power-ring.on .power-label { color: var(--green); }
+
+        .power-status {
+            margin-top: 14px;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .power-status.off { color: var(--text3); }
+        .power-status.on { color: var(--green); }
+
+        /* Quick Settings Row */
+        .quick-row {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0 16px;
+        }
+        .quick-card {
+            flex: 1;
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 14px 12px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+        .quick-card .qc-icon {
+            font-size: 22px;
+            margin-bottom: 6px;
+        }
+        .quick-card .qc-label {
+            font-size: 10px;
+            color: var(--text2);
+            font-weight: 600;
+        }
+        .quick-card .qc-value {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--accent);
+            margin-top: 2px;
+        }
+
+        /* Direction Chips */
+        .dir-section { margin-bottom: 16px; }
+        .section-label {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text2);
+            margin-bottom: 10px;
+            padding: 0 2px;
+        }
+        .dir-chips {
+            display: flex;
+            gap: 8px;
+        }
+        .dir-chip {
+            flex: 1;
+            padding: 12px 6px;
+            background: var(--bg-card);
+            border: 2px solid transparent;
+            border-radius: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s;
+            font-family: var(--font);
+        }
+        .dir-chip:active { transform: scale(0.96); }
+        .dir-chip.active {
+            border-color: var(--accent);
+            background: rgba(108, 92, 231, 0.08);
+        }
+        .dir-chip .chip-icon {
+            font-size: 20px;
+            display: block;
+            margin-bottom: 4px;
+        }
+        .dir-chip .chip-text {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text2);
+        }
+        .dir-chip.active .chip-text { color: var(--accent); }
+
+        /* Tip Box */
+        .tip-box {
+            background: rgba(108, 92, 231, 0.06);
+            border: 1px solid rgba(108, 92, 231, 0.12);
+            border-radius: var(--radius);
+            padding: 14px 16px;
+            margin-top: 8px;
+        }
+        .tip-box p {
+            font-size: 12px;
+            color: var(--text2);
+            line-height: 1.7;
+            text-align: center;
+        }
+
+        /* ── SETTINGS PAGE ── */
+        .settings-header {
+            text-align: center;
+            padding: 20px 0 16px;
+        }
+        .settings-header h2 {
+            font-size: 20px;
+            font-weight: 800;
+        }
+
+        .setting-card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255,255,255,0.03);
+            animation: cardIn 0.4s ease-out backwards;
+        }
+        .setting-card:nth-child(2) { animation-delay: 0.05s; }
+        .setting-card:nth-child(3) { animation-delay: 0.1s; }
+        .setting-card:nth-child(4) { animation-delay: 0.15s; }
+
+        @keyframes cardIn { 0%{opacity:0;transform:translateY(15px)} 100%{opacity:1;transform:translateY(0)} }
+
+        .sc-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .sc-icon {
+            width: 34px; height: 34px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .sc-icon.i-speed { background: rgba(0, 206, 201, 0.12); color: var(--accent2); }
+        .sc-icon.i-dist { background: rgba(108, 92, 231, 0.12); color: var(--accent); }
+        .sc-icon.i-lang { background: rgba(253, 121, 168, 0.12); color: var(--accent3); }
+        .sc-title {
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .slider-wrap { padding: 0 2px; }
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: var(--text3);
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: var(--bg-input);
+            border-radius: 3px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px; height: 22px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(108, 92, 231, 0.4);
+        }
+        .slider-value {
+            text-align: center;
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--accent2);
+            margin-top: 10px;
+        }
+
+        .lang-options {
+            display: flex;
+            gap: 8px;
+        }
+        .lang-opt {
+            flex: 1;
+            padding: 12px 4px;
+            background: var(--bg-input);
+            color: var(--text2);
+            border: 2px solid transparent;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: var(--font);
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        .lang-opt:active { transform: scale(0.96); }
+        .lang-opt.active {
+            border-color: var(--accent3);
+            color: var(--accent3);
+            background: rgba(253, 121, 168, 0.06);
+        }
+
+        /* ══════════════════════════════════════
+           TOAST
+           ══════════════════════════════════════ */
+        .toast {
+            position: fixed;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-30px);
+            background: var(--bg-card);
+            color: var(--text);
+            padding: 10px 24px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 600;
+            border: 1px solid rgba(108, 92, 231, 0.2);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            z-index: 5000;
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* ══════════════════════════════════════
+           RTL
+           ══════════════════════════════════════ */
+        [dir="rtl"] { direction: rtl; text-align: right; }
+        [dir="rtl"] .slider-labels { direction: ltr; }
+        [dir="rtl"] .sc-header { flex-direction: row-reverse; }
+        [dir="rtl"] .status-bar { direction: ltr; }
+    </style>
+</head>
+<body>
+
+<!-- ══════════════════ SPLASH ══════════════════ -->
+<div id="splashScreen">
+    <div class="splash-glow"></div>
+    <div class="splash-logo" style="font-family:'Tajawal',sans-serif">عالي</div>
+    <div class="splash-lines">
+        <div class="splash-line"></div>
+        <div class="splash-line"></div>
+        <div class="splash-line"></div>
+    </div>
+    <div class="splash-sub">AutoScroll Pro</div>
+</div>
+
+<!-- ══════════════════ LANG PICKER ══════════════════ -->
+<div id="langPicker">
+    <div class="picker-icon">🌍</div>
+    <div class="picker-title">Choose Language</div>
+    <div class="picker-sub">اختر لغتك &bull; Dilinizi seçin</div>
+    <div class="picker-opts">
+        <button class="picker-btn" onclick="firstTimeLang('ar')"><span class="flag">🇸🇦</span><span>العربية</span></button>
+        <button class="picker-btn" onclick="firstTimeLang('en')"><span class="flag">🇬🇧</span><span>English</span></button>
+        <button class="picker-btn" onclick="firstTimeLang('tr')"><span class="flag">🇹🇷</span><span>Türkçe</span></button>
+    </div>
+</div>
+
+<!-- ══════════════════ PHONE APP ══════════════════ -->
+<div class="phone" id="phoneApp" style="display:none;">
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+        <span class="time" id="clockTime">9:41</span>
+        <span class="icons">
+            <span class="dot"></span>
+            <span style="font-size:13px">&#9679;&#9679;&#9679;&#9679;</span>
+            <span class="battery"><span class="battery-fill"></span></span>
+        </span>
+    </div>
+
+    <!-- Notch -->
+    <div class="notch"></div>
+
+    <!-- Content -->
+    <div class="app-content">
+
+        <!-- ═══ HOME PAGE ═══ -->
+        <div class="page active" id="pageHome">
+            <div class="hero">
+                <div class="hero-title" id="heroTitle">AutoScroll Pro</div>
+                <div class="hero-sub" id="heroSub">Automatic video scrolling</div>
+            </div>
+
+            <!-- Power Button -->
+            <div class="power-section">
+                <div class="power-ring off" id="powerBtn" onclick="toggle()">
+                    <div class="power-inner">
+                        <span class="power-icon">&#9211;</span>
+                        <span class="power-label" id="powerLabel">START</span>
+                    </div>
+                </div>
+                <div class="power-status off" id="powerStatus">OFF</div>
+            </div>
+
+            <!-- Quick Info -->
+            <div class="quick-row">
+                <div class="quick-card">
+                    <div class="qc-icon">&#9889;</div>
+                    <div class="qc-label" id="qcSpeedLabel">Speed</div>
+                    <div class="qc-value" id="qcSpeedVal">3.0s</div>
+                </div>
+                <div class="quick-card">
+                    <div class="qc-icon">&#8597;</div>
+                    <div class="qc-label" id="qcDistLabel">Distance</div>
+                    <div class="qc-value" id="qcDistVal">5</div>
+                </div>
+                <div class="quick-card">
+                    <div class="qc-icon">&#8693;</div>
+                    <div class="qc-label" id="qcDirLabel">Direction</div>
+                    <div class="qc-value" id="qcDirVal">&#11015;</div>
+                </div>
+            </div>
+
+            <!-- Direction -->
+            <div class="dir-section">
+                <div class="section-label" id="dirSectionLabel">Scroll Direction</div>
+                <div class="dir-chips">
+                    <div class="dir-chip active" id="dirDown" onclick="setDirection('down')">
+                        <span class="chip-icon">&#11015;</span>
+                        <span class="chip-text" id="dirDownText">Down</span>
+                    </div>
+                    <div class="dir-chip" id="dirUp" onclick="setDirection('up')">
+                        <span class="chip-icon">&#11014;</span>
+                        <span class="chip-text" id="dirUpText">Up</span>
+                    </div>
+                    <div class="dir-chip" id="dirAlternate" onclick="setDirection('alternate')">
+                        <span class="chip-icon">&#8693;</span>
+                        <span class="chip-text" id="dirAltText">Both</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tip -->
+            <div class="tip-box">
+                <p id="tipText">Open TikTok / Instagram / YouTube in another tab, then come back and press START.</p>
+            </div>
+        </div>
+
+        <!-- ═══ SETTINGS PAGE ═══ -->
+        <div class="page" id="pageSettings">
+            <div class="settings-header">
+                <h2 id="settingsTitle">Settings</h2>
+            </div>
+
+            <!-- Speed -->
+            <div class="setting-card">
+                <div class="sc-header">
+                    <div class="sc-icon i-speed">&#9889;</div>
+                    <div class="sc-title" id="speedCardTitle">Speed</div>
+                </div>
+                <div class="slider-wrap">
+                    <div class="slider-labels">
+                        <span id="slowLabel">Slow</span>
+                        <span id="fastLabel">Fast</span>
+                    </div>
+                    <input type="range" id="speedSlider" min="0.5" max="8" step="0.5" value="3">
+                    <div class="slider-value" id="speedValue">3.0 <span style="font-size:13px;color:var(--text2)" id="secLabel">sec</span></div>
+                </div>
+            </div>
+
+            <!-- Distance -->
+            <div class="setting-card">
+                <div class="sc-header">
+                    <div class="sc-icon i-dist">&#8679;</div>
+                    <div class="sc-title" id="distCardTitle">Scroll Distance</div>
+                </div>
+                <div class="slider-wrap">
+                    <div class="slider-labels">
+                        <span>1</span>
+                        <span>20</span>
+                    </div>
+                    <input type="range" id="scrollSlider" min="1" max="20" step="1" value="5">
+                    <div class="slider-value" id="scrollValue">5</div>
+                </div>
+            </div>
+
+            <!-- Language -->
+            <div class="setting-card">
+                <div class="sc-header">
+                    <div class="sc-icon i-lang">&#127760;</div>
+                    <div class="sc-title" id="langCardTitle">Language</div>
+                </div>
+                <div class="lang-options">
+                    <button class="lang-opt" id="btnAr" onclick="setLang('ar')">العربية</button>
+                    <button class="lang-opt active" id="btnEn" onclick="setLang('en')">English</button>
+                    <button class="lang-opt" id="btnTr" onclick="setLang('tr')">Türkçe</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Nav -->
+    <div class="bottom-nav">
+        <button class="nav-item active" id="navHome" onclick="showPage('home')">
+            <span class="nav-icon">&#9679;</span>
+            <span class="nav-label" id="navHomeLabel">Home</span>
+        </button>
+        <button class="nav-item" id="navSettings" onclick="showPage('settings')">
+            <span class="nav-icon">&#9881;</span>
+            <span class="nav-label" id="navSettingsLabel">Settings</span>
+        </button>
+    </div>
+
+    <!-- Home Indicator -->
+    <div class="home-indicator"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+    // ══════════════════════════════════════
+    // STATE
+    // ══════════════════════════════════════
+    let isOn = false;
+    let timer = null;
+    let currentLang = 'en';
+    let currentDir = 'down';
+    let alternateDir = 1;
+
+    // ══════════════════════════════════════
+    // TRANSLATIONS
+    // ══════════════════════════════════════
+    const T = {
+        en: {
+            heroTitle: "AutoScroll Pro",
+            heroSub: "Automatic video scrolling",
+            off: "OFF", on: "ON",
+            start: "START", stop: "STOP",
+            speed: "Speed", dist: "Distance", dir: "Direction",
+            dirLabel: "Scroll Direction",
+            dirDown: "Down", dirUp: "Up", dirAlt: "Both",
+            tip: "Open TikTok / Instagram / YouTube in another tab, then come back and press START.",
+            settings: "Settings",
+            speedTitle: "Speed", slow: "Slow", fast: "Fast", sec: "sec",
+            distTitle: "Scroll Distance",
+            langTitle: "Language",
+            home: "Home", settingsNav: "Settings",
+            started: "Auto-scroll started!",
+            stopped: "Auto-scroll stopped"
+        },
+        ar: {
+            heroTitle: "تمرير تلقائي برو",
+            heroSub: "تمرير الفيديوهات تلقائياً",
+            off: "مطفأ", on: "شغّال",
+            start: "تشغيل", stop: "إيقاف",
+            speed: "السرعة", dist: "المسافة", dir: "الاتجاه",
+            dirLabel: "اتجاه التمرير",
+            dirDown: "تحت", dirUp: "فوق", dirAlt: "تبادلي",
+            tip: "افتح تيك توك / انستقرام / يوتيوب في تبويب ثاني، ثم ارجع واضغط تشغيل.",
+            settings: "الإعدادات",
+            speedTitle: "السرعة", slow: "بطيء", fast: "سريع", sec: "ثانية",
+            distTitle: "مسافة التمرير",
+            langTitle: "اللغة",
+            home: "الرئيسية", settingsNav: "الإعدادات",
+            started: "تم تشغيل التمرير التلقائي!",
+            stopped: "تم إيقاف التمرير"
+        },
+        tr: {
+            heroTitle: "Otomatik Kaydırma Pro",
+            heroSub: "Otomatik video kaydırma",
+            off: "KAPALI", on: "AÇIK",
+            start: "BAŞLAT", stop: "DURDUR",
+            speed: "Hız", dist: "Mesafe", dir: "Yön",
+            dirLabel: "Kaydırma Yönü",
+            dirDown: "Aşağı", dirUp: "Yukarı", dirAlt: "Her İkisi",
+            tip: "TikTok / Instagram / YouTube'u başka sekmede açın, sonra geri gelip BAŞLAT'a basın.",
+            settings: "Ayarlar",
+            speedTitle: "Hız", slow: "Yavaş", fast: "Hızlı", sec: "sn",
+            distTitle: "Kaydırma Mesafesi",
+            langTitle: "Dil",
+            home: "Ana Sayfa", settingsNav: "Ayarlar",
+            started: "Otomatik kaydırma başladı!",
+            stopped: "Otomatik kaydırma durduruldu"
+        }
+    };
+
+    // ══════════════════════════════════════
+    // CLOCK
+    // ══════════════════════════════════════
+    function updateClock() {
+        const now = new Date();
+        const h = now.getHours();
+        const m = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('clockTime').textContent = h + ':' + m;
+    }
+    updateClock();
+    setInterval(updateClock, 30000);
+
+    // ══════════════════════════════════════
+    // SPLASH
+    // ══════════════════════════════════════
+    setTimeout(() => {
+        const splash = document.getElementById('splashScreen');
+        splash.classList.add('hide');
+        setTimeout(() => {
+            splash.style.display = 'none';
+            if (!localStorage.getItem('langChosen')) {
+                const p = document.getElementById('langPicker');
+                p.classList.add('show');
+            } else {
+                showApp();
+            }
+        }, 800);
+    }, 2800);
+
+    function firstTimeLang(lang) {
+        localStorage.setItem('langChosen', 'true');
+        localStorage.setItem('lang', lang);
+        const p = document.getElementById('langPicker');
+        p.classList.add('hide');
+        setTimeout(() => {
+            p.style.display = 'none';
+            currentLang = lang;
+            showApp();
+        }, 500);
+    }
+
+    function showApp() {
+        loadSettings();
+        const phone = document.getElementById('phoneApp');
+        phone.style.display = 'flex';
+        phone.style.opacity = '0';
+        requestAnimationFrame(() => {
+            phone.style.transition = 'opacity 0.5s';
+            phone.style.opacity = '1';
+        });
+    }
+
+    // ══════════════════════════════════════
+    // PAGES (bottom nav)
+    // ══════════════════════════════════════
+    function showPage(page) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        if (page === 'home') {
+            document.getElementById('pageHome').classList.add('active');
+            document.getElementById('navHome').classList.add('active');
+        } else {
+            document.getElementById('pageSettings').classList.add('active');
+            document.getElementById('navSettings').classList.add('active');
+        }
+        document.querySelector('.app-content').scrollTop = 0;
+    }
+
+    // ══════════════════════════════════════
+    // LANGUAGE
+    // ══════════════════════════════════════
+    function setLang(lang) {
+        currentLang = lang;
+        document.querySelectorAll('.lang-opt').forEach(b => b.classList.remove('active'));
+        document.getElementById('btn' + lang.charAt(0).toUpperCase() + lang.slice(1)).classList.add('active');
+        document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        document.documentElement.lang = lang;
+        updateTexts();
+        localStorage.setItem('lang', lang);
+    }
+
+    function updateTexts() {
+        const t = T[currentLang];
+        document.getElementById('heroTitle').textContent = t.heroTitle;
+        document.getElementById('heroSub').textContent = t.heroSub;
+        document.getElementById('powerLabel').textContent = isOn ? t.stop : t.start;
+        document.getElementById('powerStatus').textContent = isOn ? t.on : t.off;
+        document.getElementById('qcSpeedLabel').textContent = t.speed;
+        document.getElementById('qcDistLabel').textContent = t.dist;
+        document.getElementById('qcDirLabel').textContent = t.dir;
+        document.getElementById('dirSectionLabel').textContent = t.dirLabel;
+        document.getElementById('dirDownText').textContent = t.dirDown;
+        document.getElementById('dirUpText').textContent = t.dirUp;
+        document.getElementById('dirAltText').textContent = t.dirAlt;
+        document.getElementById('tipText').textContent = t.tip;
+        document.getElementById('settingsTitle').textContent = t.settings;
+        document.getElementById('speedCardTitle').textContent = t.speedTitle;
+        document.getElementById('slowLabel').textContent = t.slow;
+        document.getElementById('fastLabel').textContent = t.fast;
+        document.getElementById('secLabel').textContent = t.sec;
+        document.getElementById('distCardTitle').textContent = t.distTitle;
+        document.getElementById('langCardTitle').textContent = t.langTitle;
+        document.getElementById('navHomeLabel').textContent = t.home;
+        document.getElementById('navSettingsLabel').textContent = t.settingsNav;
+        updateSpeedDisplay();
+    }
+
+    // ══════════════════════════════════════
+    // DIRECTION
+    // ══════════════════════════════════════
+    function setDirection(dir) {
+        currentDir = dir;
+        document.getElementById('dirDown').classList.toggle('active', dir === 'down');
+        document.getElementById('dirUp').classList.toggle('active', dir === 'up');
+        document.getElementById('dirAlternate').classList.toggle('active', dir === 'alternate');
+        const icons = { down: '\u2B07', up: '\u2B06', alternate: '\u21C5' };
+        document.getElementById('qcDirVal').innerHTML = dir === 'down' ? '&#11015;' : dir === 'up' ? '&#11014;' : '&#8693;';
+        localStorage.setItem('direction', dir);
+        if (isOn) startScrolling();
+    }
+
+    // ══════════════════════════════════════
+    // SPEED / SCROLL
+    // ══════════════════════════════════════
+    function updateSpeedDisplay() {
+        const val = parseFloat(document.getElementById('speedSlider').value);
+        const sec = T[currentLang].sec;
+        document.getElementById('speedValue').innerHTML = val.toFixed(1) + ' <span style="font-size:13px;color:var(--text2)">' + sec + '</span>';
+        document.getElementById('qcSpeedVal').textContent = val.toFixed(1) + 's';
+    }
+
+    // ══════════════════════════════════════
+    // TOGGLE
+    // ══════════════════════════════════════
+    let toggleLock = false;
+    function toggle() {
+        if (toggleLock) return;
+        toggleLock = true;
+        setTimeout(() => { toggleLock = false; }, 600);
+
+        isOn = !isOn;
+        const t = T[currentLang];
+        const ring = document.getElementById('powerBtn');
+        const status = document.getElementById('powerStatus');
+
+        if (isOn) {
+            ring.className = 'power-ring on';
+            status.className = 'power-status on';
+            status.textContent = t.on;
+            document.getElementById('powerLabel').textContent = t.stop;
+            startScrolling();
+            showToast(t.started);
+        } else {
+            ring.className = 'power-ring off';
+            status.className = 'power-status off';
+            status.textContent = t.off;
+            document.getElementById('powerLabel').textContent = t.start;
+            stopScrolling();
+            showToast(t.stopped);
+        }
+    }
+
+    // ══════════════════════════════════════
+    // SCROLLING
+    // ══════════════════════════════════════
+    function startScrolling() {
+        stopScrolling();
+        const speed = parseFloat(document.getElementById('speedSlider').value) * 1000;
+        const amount = parseInt(document.getElementById('scrollSlider').value);
+        alternateDir = 1;
+        timer = setInterval(() => {
+            let sa;
+            if (currentDir === 'down') sa = amount * 100;
+            else if (currentDir === 'up') sa = -(amount * 100);
+            else { sa = amount * 100 * alternateDir; alternateDir *= -1; }
+            channel.postMessage({ action: 'scroll', amount: sa });
+        }, speed);
+    }
+
+    function stopScrolling() {
+        if (timer) { clearInterval(timer); timer = null; }
+    }
+
+    const channel = new BroadcastChannel('autoscroll');
+    channel.addEventListener('message', (e) => {
+        if (e.data.action === 'scroll') {
+            window.scrollBy({ top: e.data.amount, behavior: 'smooth' });
+        }
+    });
+
+    // ══════════════════════════════════════
+    // TOAST
+    // ══════════════════════════════════════
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => { toast.classList.remove('show'); }, 2500);
+    }
+
+    // ══════════════════════════════════════
+    // EVENTS
+    // ══════════════════════════════════════
+    document.getElementById('speedSlider').addEventListener('input', () => {
+        updateSpeedDisplay();
+        localStorage.setItem('speed', document.getElementById('speedSlider').value);
+        if (isOn) startScrolling();
+    });
+
+    document.getElementById('scrollSlider').addEventListener('input', () => {
+        const val = document.getElementById('scrollSlider').value;
+        document.getElementById('scrollValue').textContent = val;
+        document.getElementById('qcDistVal').textContent = val;
+        localStorage.setItem('scrollAmount', val);
+        if (isOn) startScrolling();
+    });
+
+    // ══════════════════════════════════════
+    // LOAD / SAVE
+    // ══════════════════════════════════════
+    function loadSettings() {
+        const lang = localStorage.getItem('lang') || 'en';
+        const dir = localStorage.getItem('direction') || 'down';
+        const spd = localStorage.getItem('speed') || '3';
+        const scr = localStorage.getItem('scrollAmount') || '5';
+
+        document.getElementById('speedSlider').value = spd;
+        document.getElementById('scrollSlider').value = scr;
+        document.getElementById('scrollValue').textContent = scr;
+        document.getElementById('qcDistVal').textContent = scr;
+
+        setDirection(dir);
+        setLang(lang);
+    }
+
+    // ══════════════════════════════════════
+    // SERVICE WORKER
+    // ══════════════════════════════════════
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+</script>
+</body>
+</html>
